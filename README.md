@@ -49,23 +49,17 @@ crate-type = ["cdylib"]
 [dependencies]
 pumpkin-pie = { git = "https://github.com/Rennex07/PumpkinPIE" }
 
-# You need this too: `pumpkin-plugin-api` is not a transitive dependency you can
-# use without declaring it, because `impl Plugin` and `register_command` come
-# from it. Match the version to the Pumpkin release you build against.
-#
-# This resolves from crates.io, so there is no Pumpkin checkout to clone and no
-# `[patch.crates-io]` to write. The published `0.2.1+26.3-26.51` crate carries
-# the same plugin WIT as the matching Pumpkin release.
-pumpkin-plugin-api = "=0.2.1+26.3-26.51"
+# Use the SDK from the Pumpkin 0.3.0 release commit.
+pumpkin-plugin-api = { git = "https://github.com/Pumpkin-MC/Pumpkin", rev = "6f6321a824462476d958f854b29c11bf005e6993" }
 tracing = "0.1"
 ```
 
 Build it with the wasm target, and the `.wasm` lands in your server's `plugins/`:
 
 ```bash
-rustup target add wasm32-wasip2
-cargo build --release --target wasm32-wasip2
-# -> target/wasm32-wasip2/release/<your-crate-name>.wasm, into plugins/
+rustup target add wasm32-wasip3
+cargo build --release --target wasm32-wasip3
+# -> target/wasm32-wasip3/release/<your-crate-name>.wasm, into plugins/
 ```
 
 An unsigned `.wasm` logs a warning about untrusted sources. That is advisory — the plugin loads.
@@ -76,7 +70,7 @@ use pumpkin_pie::PieClient;
 let pie = PieClient::new();
 // Inside `Plugin` methods, the `?` needs spelling out, because the trait's
 // `Result` carries a `String` and there is no `From<PieError>` for one.
-let line = pie.set_placeholders(Some("Steve"), "%player_ping%ms").map_err(|e| e.to_string())?;
+let line = pie.set_placeholders(Some("Steve"), "%player_ping%ms").await.map_err(|e| e.to_string())?;
 tracing::info!("{}", line.text);
 ```
 
@@ -112,30 +106,27 @@ server's `plugins/` folder. That is the whole install. Start the server and you 
 [INFO] PumpkinPIE 0.2.5 ready with 11 built in placeholders
 ```
 
-**Use a release built against your server.** A component is compiled against a specific
-`pumpkin-plugin-api` WIT, and one built against a different one can fail to load with
-`type-checking export func \`handle-event\``. Each release says which Pumpkin revision it was built
-from in its notes.
+This build targets Pumpkin 0.3.0 with the v0.2 plugin API and WASIp3.
 
 ### From source
 
-Clone this repository on its own. There is no Pumpkin checkout to clone next to it, because
-`pumpkin-plugin-api` resolves from crates.io:
+Clone the repository and fetch its locked dependencies:
 
 ```bash
 git clone https://github.com/Rennex07/PumpkinPIE.git
 ```
 
-Then:
+Use the pinned Rust 1.100.0 toolchain. The component requires a Pumpkin runtime
+with WASIp3 support as well as the matching plugin WIT.
 
 ```bash
-rustup target add wasm32-wasip2
-cargo build --release --target wasm32-wasip2
+rustup target add wasm32-wasip3
+cargo fetch --locked
+cargo build --locked --offline --release --target wasm32-wasip3
 ```
 
-Copy `target/wasm32-wasip2/release/pumpkin_pie_plugin.wasm` into your Pumpkin server's `plugins/`
-folder. (`cargo component build` also works, but plain `cargo build` is enough: the crate is
-already a `cdylib` targeting `wasm32-wasip2`.)
+Copy `target/wasm32-wasip3/release/pumpkin_pie_plugin.wasm` into your Pumpkin server's `plugins/`
+folder.
 
 Then, in game, as an operator of level 2 or above:
 
